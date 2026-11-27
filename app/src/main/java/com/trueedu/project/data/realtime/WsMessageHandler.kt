@@ -163,6 +163,9 @@ class WsMessageHandler @Inject constructor(
                                 logD("TradeNotification AES key/iv saved")
                             }
                         }
+                        TransactionId.RealTimeIndex -> {
+                            // 업종지수 구독 응답: 별도 처리 없음
+                        }
                     }
                 }
             }
