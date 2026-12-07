@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,6 +33,7 @@ import androidx.lifecycle.lifecycleScope
 import com.trueedu.project.R
 import com.trueedu.project.data.StockPool
 import com.trueedu.project.model.dto.firebase.StockInfo
+import com.trueedu.project.repository.local.Local
 import com.trueedu.project.ui.BaseFragment
 import com.trueedu.project.ui.common.BackTitleTopBar
 import com.trueedu.project.ui.common.Margin
@@ -80,6 +82,9 @@ class ScheduleAddFragment: BaseFragment() {
     @Inject
     lateinit var stockPool: StockPool
 
+    @Inject
+    lateinit var local: Local
+
     var onCompleted: (OrderSchedule) -> Unit = {}
 
     private val code = mutableStateOf("")
@@ -89,6 +94,9 @@ class ScheduleAddFragment: BaseFragment() {
     private val searchInput = mutableStateOf("")
 
     private val searchResult = mutableStateOf<List<StockInfo>>(emptyList())
+
+    // 최근 검색한 종목 코드 (최대 5개, 최근 항목이 맨 앞)
+    private val recentCodes = mutableStateOf<List<String>>(emptyList())
 
     private val priceInput = mutableStateOf(TextFieldValue(""))
 
@@ -102,6 +110,8 @@ class ScheduleAddFragment: BaseFragment() {
     @OptIn(FlowPreview::class)
     override fun init() {
         super.init()
+
+        recentCodes.value = local.getRecentScheduleCodes()
 
         val initialCode = arguments?.getString(KEY_CODE)
         if (!initialCode.isNullOrEmpty()) {
@@ -153,7 +163,13 @@ class ScheduleAddFragment: BaseFragment() {
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    SearchView(searchInput, searchResult.value, ::selectStock)
+                    SearchView(
+                        searchInput = searchInput,
+                        searchResult = searchResult.value,
+                        recentStocks = recentCodes.value.mapNotNull { stockPool.get(it) },
+                        onItemClick = ::onSearchItemClick,
+                        onRemoveRecent = ::removeRecent,
+                    )
                 }
             } else {
                 Column(
@@ -185,6 +201,20 @@ class ScheduleAddFragment: BaseFragment() {
                 }
             }
         }
+    }
+
+    private fun onSearchItemClick(code: String) {
+        updateRecent(RecentStockCodes.add(recentCodes.value, code))
+        selectStock(code)
+    }
+
+    private fun removeRecent(code: String) {
+        updateRecent(RecentStockCodes.remove(recentCodes.value, code))
+    }
+
+    private fun updateRecent(list: List<String>) {
+        recentCodes.value = list
+        local.setRecentScheduleCodes(list)
     }
 
     private fun selectStock(code: String) {
@@ -257,7 +287,9 @@ class ScheduleAddFragment: BaseFragment() {
 private fun SearchView(
     searchInput: MutableState<String>,
     searchResult: List<StockInfo>,
+    recentStocks: List<StockInfo>,
     onItemClick: (String) -> Unit,
+    onRemoveRecent: (String) -> Unit,
 ) {
     SearchBar(
         searchText = searchInput,
@@ -268,16 +300,38 @@ private fun SearchView(
         state = state,
         modifier = Modifier.fillMaxSize()
     ) {
-        itemsIndexed(searchResult, key = { _, item -> item.code }) { _, item ->
-            SearchItem(item) {
-                onItemClick(item.code)
+        if (searchInput.value.isEmpty()) {
+            if (recentStocks.isNotEmpty()) {
+                item(key = "recent_header") {
+                    TrueText(
+                        s = "최근 검색",
+                        fontSize = 14,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+            }
+            itemsIndexed(recentStocks, key = { _, item -> "recent_${item.code}" }) { _, item ->
+                SearchItem(item, onRemove = { onRemoveRecent(item.code) }) {
+                    onItemClick(item.code)
+                }
+            }
+        } else {
+            itemsIndexed(searchResult, key = { _, item -> item.code }) { _, item ->
+                SearchItem(item) {
+                    onItemClick(item.code)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SearchItem(item: StockInfo, onClick: () -> Unit) {
+private fun SearchItem(
+    item: StockInfo,
+    onRemove: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     Row(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -294,5 +348,8 @@ private fun SearchItem(item: StockInfo, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f)
         )
+        if (onRemove != null) {
+            TouchIcon24(icon = Icons.Filled.Close, onClick = onRemove)
+        }
     }
 }
