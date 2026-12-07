@@ -119,6 +119,21 @@ class Local @Inject constructor(private val preferences: SharedPreferences) {
         }
     }
 
+    // 예약 매매 추가 화면의 최근 검색 종목 코드 (최근 항목이 맨 앞)
+    private var recentScheduleCodesJson by preferences.string("[]")
+
+    fun setRecentScheduleCodes(list: List<String>) {
+        recentScheduleCodesJson = json.encodeToString(list)
+    }
+
+    fun getRecentScheduleCodes(): List<String> {
+        return try {
+            json.decodeFromString<List<String>>(recentScheduleCodesJson)
+        } catch (e: SerializationException) {
+            emptyList()
+        }
+    }
+
     // 임시 - 테스트 결과 쓰기
     var orderResult by preferences.string("")
 }
