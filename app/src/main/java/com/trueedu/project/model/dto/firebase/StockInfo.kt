@@ -140,6 +140,9 @@ class StockInfoKosdaq(
             return StockInfoKosdaq(code, nameKr, attributes)
         }
 
+        // "스팩" 으로 끝나거나 "스팩N호" 형태만 스팩 (예: 아인스팩씨엔에스 는 일반 종목)
+        private val SPAC_NAME_REGEX = Regex("스팩(\\d+호)?$")
+
         private const val ATTRIBUTES_LEN = 221 // 예제에서는 222 이지만 실제로 해보면 하나 적음
 
         val fieldSpecs = listOf(
@@ -193,7 +196,7 @@ class StockInfoKosdaq(
 
     fun kosdaq150() = getAttribute("KOSDAQ150지수여부 (Y,N)")
 
-    override fun spac() = nameKr.contains("스팩") || nameKr.contains("기업인수목적")
+    override fun spac() = SPAC_NAME_REGEX.containsMatchIn(nameKr) || nameKr.contains("기업인수목적")
     override fun halt() = getAttribute("거래정지 여부") == "Y"
     override fun designated() = getAttribute("관리 종목 여부") == "Y"
     override fun parValue() = getAttribute("주식 액면가")
