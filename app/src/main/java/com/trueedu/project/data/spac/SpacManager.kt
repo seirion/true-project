@@ -4,7 +4,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import com.trueedu.project.data.StockPool
 import com.trueedu.project.data.TokenKeyManager
-import com.trueedu.project.data.firebase.SpacStatusManager
 import com.trueedu.project.data.log.logD
 import com.trueedu.project.data.log.logE
 import com.trueedu.project.model.dto.firebase.SpacRefund
@@ -33,7 +32,6 @@ class SpacManager @Inject constructor(
     private val local: Local,
     private val tokenKeyManager: TokenKeyManager,
     private val stockPool: StockPool,
-    private val spacStatusManager: SpacStatusManager,
     private val priceRemote: PriceRemote,
 ) {
     val spacRefundMap = mutableStateOf<Map<String, SpacRefund>>(emptyMap())
